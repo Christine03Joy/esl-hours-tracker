@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESL Class Hours Tracker</title>
+<style>
+  :root{
+    --text:#4a2340; --muted:#8a5a7c; --card:rgba(255,255,255,.80); --border:rgba(214,92,154,.28);
+    --accent:#e0559b; --accent-dark:#c23d82; --input:#fff; --row-alt:rgba(255,214,232,.35);
+    --shadow:0 8px 30px rgba(194,61,130,.15); --good:#2e9d6a; --bad:#d64545;
+  }
+  body.night{
+    --text:#e7e9ff; --muted:#a3a8d6; --card:rgba(18,22,56,.80); --border:rgba(140,150,255,.25);
+    --accent:#8f7bff; --accent-dark:#6f5bea; --input:rgba(255,255,255,.07); --row-alt:rgba(255,255,255,.04);
+    --shadow:0 8px 30px rgba(0,0,0,.45); --good:#5fd39b; --bad:#ff7b7b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:"Segoe UI",system-ui,sans-serif;color:var(--text);
+    background:linear-gradient(180deg,#ffb3d6 0%,#ffd6e9 45%,#fff0f7 100%) fixed;
+  }
+  body.night{background:radial-gradient(ellipse at bottom,#1d2356 0%,#0a0d26 65%,#04051a 100%) fixed}
+
+  /* ---------- Backgrounds ---------- */
+  .bg{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;transition:opacity 1s}
+  #sky{opacity:1} #space{opacity:0}
+  body.night #sky{opacity:0} body.night #space{opacity:1}
+
+  .cloud{
+    position:absolute;left:0;width:200px;height:60px;background:#fff;border-radius:100px;opacity:.85;
+    animation:drift linear infinite;filter:drop-shadow(0 6px 10px rgba(224,85,155,.12));
+  }
+  .cloud::before,.cloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+  .cloud::before{width:90px;height:90px;top:-45px;left:30px}
+  .cloud::after{width:120px;height:120px;top:-65px;right:25px}
+  @keyframes drift{
+    from{transform:translateX(-350px) scale(var(--s,1))}
+    to{transform:translateX(calc(100vw + 350px)) scale(var(--s,1))}
+  }
+
+  .star{position:absolute;background:#fff;border-radius:50%;animation:twinkle ease-in-out infinite}
+  @keyframes twinkle{0%,100%{opacity:.25}50%{opacity:1}}
+  .shoot-wrap{position:absolute}
+  .shooting-star{
+    position:relative;width:130px;height:2px;opacity:0;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.9));
+    animation:shoot linear infinite;
+  }
+  .shooting-star::after{
+    content:"";position:absolute;right:-2px;top:-2px;width:6px;height:6px;border-radius:50%;
+    background:#fff;box-shadow:0 0 10px 3px rgba(190,200,255,.9);
+  }
+  @keyframes shoot{
+    0%{transform:translateX(0);opacity:0}
+    2%{opacity:1}
+    12%{transform:translateX(750px);opacity:0}
+    100%{transform:translateX(750px);opacity:0}
+  }
+
+  /* ---------- Layout ---------- */
+  .wrap{max-width:1200px;margin:0 auto;padding:20px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  h1{margin:0;font-size:26px;letter-spacing:.5px}
+  h1 span{color:var(--accent)}
+  .card{
+    background:var(--card);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);padding:18px;
+  }
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+  .grid{display:grid;grid-template-columns:1fr 310px;gap:18px;margin-top:16px}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+  label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+  input,select{
+    font:inherit;color:var(--text);background:var(--input);border:1px solid var(--border);
+    border-radius:10px;padding:8px 10px;outline:none;
+  }
+  input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+  select option{color:#222;background:#fff}
+  button{
+    font:inherit;cursor:pointer;border:none;border-radius:10px;padding:9px 14px;
+    background:var(--accent);color:#fff;font-weight:600;transition:background .2s,transform .1s;
+  }
+  button:hover{background:var(--accent-dark)}
+  button:active{transform:scale(.97)}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
+  button.ghost:hover{background:var(--row-alt)}
+  button.danger{background:transparent;color:var(--bad);border:1px solid var(--border)}
+
+  .head-info{display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:end}
+  @media (max-width:700px){.head-info{grid-template-columns:1fr}}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .big{font-size:22px;font-weight:700}
+  .period{display:flex;gap:6px;align-items:center}
+
+  table{width:100%;border-collapse:collapse}
+  th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);padding:8px 6px;border-bottom:2px solid var(--border)}
+  td{padding:5px 6px;border-bottom:1px solid var(--border)}
+  tbody tr:nth-child(even){background:var(--row-alt)}
+  td input{width:100%;background:transparent;border-color:transparent}
+  td input:hover{border-color:var(--border)}
+  td.num{width:36px;color:var(--muted);text-align:center}
+  td.dur-cell{width:120px}
+  input.dur{font-family:Consolas,monospace;text-align:right}
+  input.bad{border-color:var(--bad)!important;background:color-mix(in srgb,var(--bad) 15%,transparent)}
+  .del{background:transparent;color:var(--muted);padding:6px 9px}
+  .del:hover{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+  .empty-row td{text-align:center;color:var(--muted);padding:22px}
+
+  .totals{display:flex;gap:30px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:2px solid var(--border)}
+  .totals div{display:flex;flex-direction:column;gap:3px}
+  .totals b{font-size:22px}
+
+  .side h2{margin:0 0 12px;font-size:16px;text-transform:uppercase;letter-spacing:1px;color:var(--accent)}
+  .side .field{margin-bottom:12px}
+  .side .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .side input,.side select{width:100%}
+  .stat{margin:10px 0}
+  .stat .val{font-size:20px;font-weight:700}
+  .stat .sub{font-size:12px;color:var(--muted)}
+  .salary .val{font-size:28px;color:var(--accent)}
+  hr{border:none;border-top:1px dashed var(--border);margin:14px 0}
+  .fx{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .converted .val{font-size:28px;color:var(--good)}
+
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+  .status{font-size:13px;color:var(--good);margin-left:auto}
+  .welcome{text-align:center;padding:50px 20px}
+  .welcome h2{margin-top:0}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- Day: pink sky with moving clouds -->
+<div id="sky" class="bg">
+  <div class="cloud" style="top:8%;  --s:1;   animation-duration:70s; animation-delay:-10s"></div>
+  <div class="cloud" style="top:22%; --s:.6;  animation-duration:95s; animation-delay:-60s"></div>
+  <div class="cloud" style="top:40%; --s:.85; animation-duration:80s; animation-delay:-35s"></div>
+  <div class="cloud" style="top:60%; --s:.5;  animation-duration:110s;animation-delay:-80s"></div>
+  <div class="cloud" style="top:78%; --s:.75; animation-duration:88s; animation-delay:-20s"></div>
+  <div class="cloud" style="top:92%; --s:1.1; animation-duration:100s;animation-delay:-55s"></div>
+</div>
+<!-- Night: stars + shooting stars (filled by script) -->
+<div id="space" class="bg"></div>
+
+<div class="wrap">
+  <header>
+    <h1>📚 ESL Class <span>Hours Tracker</span></h1>
+    <button id="themeBtn" class="ghost"></button>
+  </header>
+
+  <div class="toolbar card">
+    <label for="companySel">Company</label>
+    <select id="companySel"></select>
+    <button id="newCompanyBtn">+ New company</button>
+    <button id="delCompanyBtn" class="danger">Delete company</button>
+  </div>
+
+  <div id="welcome" class="card welcome hidden">
+    <h2>Welcome! 👋</h2>
+    <p>Add your first company to start tracking class hours.</p>
+    <button id="welcomeBtn">+ Add company</button>
+  </div>
+
+  <div id="main" class="hidden">
+    <div class="card head-info">
+      <div class="field">
+        <label for="companyName">Company</label>
+        <input id="companyName" class="big" placeholder="Company name">
+      </div>
+      <div class="field">
+        <label for="teacherName">Teacher</label>
+        <input id="teacherName" class="big" placeholder="Teacher's name">
+      </div>
+      <div class="field">
+        <label>Sheet (month / year)</label>
+        <div class="period">
+          <button id="prevMonth" class="ghost" title="Previous month">‹</button>
+          <select id="monthSel"></select>
+          <select id="yearSel"></select>
+          <button id="nextMonth" class="ghost" title="Next month">›</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Date</th><th>Student Name</th><th>Class Time</th><th>Duration</th><th></th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div style="margin-top:12px"><button id="addRowBtn">+ Add class</button></div>
+        <div class="totals">
+          <div><label>Total students</label><b id="totStudents">0</b></div>
+          <div><label>Total duration</label><b id="totDuration">0:00:00</b><span class="sub" id="totMinutes" style="font-size:12px;color:var(--muted)"></span></div>
+        </div>
+      </div>
+
+      <div class="card side">
+        <h2>💰 Salary</h2>
+        <div class="row2">
+          <div class="field">
+            <label for="rateInput">Rate / hour</label>
+            <input id="rateInput" type="number" min="0" step="0.01" placeholder="0.00">
+          </div>
+          <div class="field">
+            <label for="currencySel">Currency</label>
+            <select id="currencySel"></select>
+          </div>
+        </div>
+        <div class="stat">
+          <label>Total hours</label>
+          <div class="val" id="hoursOut">0.00 hrs</div>
+          <div class="sub" id="formulaOut"></div>
+        </div>
+        <div class="stat salary">
+          <label>Salary</label>
+          <div class="val" id="salaryOut">0.00</div>
+        </div>
+        <hr>
+        <div class="field">
+          <label for="convertSel">Convert to</label>
+          <select id="convertSel"></select>
+        </div>
+        <div class="fx">
+          <div>
+            <div id="fxLine" style="font-weight:600"></div>
+            <div id="fxTime" class="sub" style="font-size:12px;color:var(--muted)"></div>
+          </div>
+          <button id="refreshFx" class="ghost" title="Get latest rate">↻</button>
+        </div>
+        <div class="stat converted">
+          <label>You will get about</label>
+          <div class="val" id="convertedOut">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="saveBtn">💾 Save</button>
+      <button id="exportBtn" class="ghost">⬇ Export to Excel</button>
+      <button id="backupBtn" class="ghost">📦 Save backup file</button>
+      <button id="openBtn" class="ghost">📂 Open backup file</button>
+      <input id="fileInput" type="file" accept=".json,application/json" class="hidden">
+      <span class="status" id="status"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY = 'eslHoursTracker.v1';
+const FIRST_YEAR = 2026;
+const CURRENCIES = {
+  CNY:{name:'RMB', sym:'¥'}, USD:{name:'USD', sym:'$'}, PHP:{name:'PHP', sym:'₱'},
+  EUR:{name:'EUR', sym:'€'}, JPY:{name:'JPY', sym:'JP¥'}, KRW:{name:'KRW', sym:'₩'}
+};
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const today = new Date();
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+let state = loadState();
+let rateReq = 0;
+let lastFx = null;
+
+/* ---------- Storage ---------- */
+function loadState(){
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.companies)) return normalize(s);
+  }catch(e){}
+  return normalize({});
+}
+function normalize(s){
+  s.companies = s.companies || [];
+  s.theme = s.theme || 'day';
+  s.rateCache = s.rateCache || {};
+  s.view = s.view || {year:Math.max(FIRST_YEAR,today.getFullYear()), month:today.getMonth()+1};
+  if (!s.companies.find(c => c.id === s.currentId)) s.currentId = s.companies[0] ? s.companies[0].id : null;
+  return s;
+}
+function saveState(quiet){
+  try{
+    localStorage.setItem(KEY, JSON.stringify(state));
+    if (!quiet) $('status').textContent = '✓ Saved ' + new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  }catch(e){
+    $('status').textContent = '⚠ Could not save! Use "Save backup file".';
+  }
+}
+
+/* ---------- Helpers ---------- */
+const cur = () => state.companies.find(c => c.id === state.currentId);
+const sheetKey = () => `${state.view.year}-${pad(state.view.month)}`;
+function getSheet(){
+  const c = cur(), k = sheetKey();
+  if (!c.sheets[k]) c.sheets[k] = {rate:c.defaultRate || 0, currency:c.defaultCurrency || 'CNY', rows:[]};
+  return c.sheets[k];
+}
+function parseMinutes(str){
+  str = String(str).trim();
+  if (str === '') return 0;
+  let m;
+  if (str.includes(':')){
+    const p = str.split(':').map(Number);
+    if (p.some(isNaN)) return null;
+    m = p.length === 3 ? p[0]*60 + p[1] + p[2]/60 : p[0]*60 + p[1];
+  } else m = Number(str);
+  return (isNaN(m) || m < 0) ? null : m;
+}
+function fmtDur(min){
+  const secs = Math.round((min||0) * 60);
+  return `${Math.floor(secs/3600)}:${pad(Math.floor(secs%3600/60))}:${pad(secs%60)}`;
+}
+function fmtTime(t){
+  if (!t) return '';
+  let [h,m] = t.split(':').map(Number);
+  const ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${h}:${pad(m)} ${ap}`;
+}
+const num = v => v.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+const money = (v, code) => `${CURRENCIES[code].sym} ${num(v)} ${CURRENCIES[code].name}`;
+const totalMinutes = s => s.rows.reduce((a,r) => a + (Number(r.minutes)||0), 0);
+const studentCount = s => s.rows.filter(r => r.student.trim()).length;
+
+/* ---------- Rendering ---------- */
+function render(){
+  applyTheme();
+  const sel = $('companySel');
+  sel.innerHTML = '';
+  state.companies.forEach(c => sel.add(new Option(c.name || '(no name)', c.id)));
+  sel.value = state.currentId || '';
+  const has = !!cur();
+  $('welcome').classList.toggle('hidden', has);
+  $('main').classList.toggle('hidden', !has);
+  $('delCompanyBtn').classList.toggle('hidden', !has);
+  sel.classList.toggle('hidden', !has);
+  if (!has) return;
+
+  const c = cur();
+  $('companyName').value = c.name;
+  $('teacherName').value = c.teacher;
+  renderSelectors();
+  renderTable();
+  const s = getSheet();
+  $('rateInput').value = s.rate || '';
+  $('currencySel').value = s.currency;
+  $('convertSel').value = c.convertTo || 'PHP';
+  updateTotals();
+}
+
+function renderSelectors(){
+  const c = cur();
+  const years = new Set();
+  const maxYear = Math.max(today.getFullYear() + 1, state.view.year,
+    ...Object.keys(c.sheets).map(k => +k.slice(0,4)));
+  for (let y = FIRST_YEAR; y <= maxYear; y++) years.add(y);
+  const ys = $('yearSel'); ys.innerHTML = '';
+  years.forEach(y => ys.add(new Option(y, y)));
+  ys.value = state.view.year;
+
+  const ms = $('monthSel'); ms.innerHTML = '';
+  MONTHS.forEach((name, i) => {
+    const s = c.sheets[`${state.view.year}-${pad(i+1)}`];
+    ms.add(new Option(name + (s && s.rows.length ? '  •' : ''), i+1));
+  });
+  ms.value = state.view.month;
+}
+
+function renderTable(){
+  const s = getSheet(), tb = $('rows');
+  tb.innerHTML = '';
+  if (!s.rows.length){
+    tb.innerHTML = `<tr class="empty-row"><td colspan="6">No classes yet for ${MONTHS[state.view.month-1]} ${state.view.year}. Click “+ Add class”.</td></tr>`;
+    return;
+  }
+  s.rows.forEach((r, i) => tb.appendChild(rowEl(r, i, s)));
+}
+
+function rowEl(r, i, s){
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td class="num">${i+1}</td>
+    <td><input type="date"></td>
+    <td><input type="text" placeholder="Student name"></td>
+    <td><input type="time"></td>
+    <td class="dur-cell"><input type="text" class="dur" inputmode="decimal" placeholder="minutes"></td>
+    <td><button class="del" title="Delete class">✕</button></td>`;
+  const [d, st, t, du] = tr.querySelectorAll('input');
+  d.value = r.date; st.value = r.student; t.value = r.time;
+  du.value = r.minutes ? fmtDur(r.minutes) : '';
+
+  d.oninput  = () => { r.date = d.value; saveState(); };
+  st.oninput = () => { r.student = st.value; saveState(); updateTotals(); };
+  t.oninput  = () => { r.time = t.value; saveState(); };
+  du.onfocus = () => { du.value = r.minutes ? String(+Number(r.minutes).toFixed(2)) : ''; du.select(); };
+  du.onblur  = () => {
+    const m = parseMinutes(du.value);
+    if (m === null){
+      du.classList.add('bad'); setTimeout(() => du.classList.remove('bad'), 1500);
+    } else {
+      r.minutes = m; saveState(); updateTotals();
+    }
+    du.value = r.minutes ? fmtDur(r.minutes) : '';
+  };
+  du.onkeydown = e => {
+    if (e.key === 'Enter'){
+      e.preventDefault(); du.blur();
+      if (i === s.rows.length - 1) addRow();
+    }
+  };
+  tr.querySelector('.del').onclick = () => {
+    if ((r.student || r.minutes) && !confirm(`Delete class #${i+1}${r.student ? ' (' + r.student + ')' : ''}?`)) return;
+    s.rows = s.rows.filter(x => x !== r);
+    saveState(); renderTable(); renderSelectors(); updateTotals();
+  };
+  return tr;
+}
+
+function defaultDate(s){
+  if (s.rows.length && s.rows[s.rows.length-1].date) return s.rows[s.rows.length-1].date;
+  const {year, month} = state.view;
+  const day = (year === today.getFullYear() && month === today.getMonth()+1) ? today.getDate() : 1;
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+function addRow(){
+  const s = getSheet();
+  s.rows.push({id:uid(), date:defaultDate(s), student:'', time:'', minutes:0});
+  saveState(); renderTable(); renderSelectors(); updateTotals();
+  const inputs = $('rows').querySelectorAll('tr:last-child input');
+  if (inputs[1]) inputs[1].focus();
+}
+
+function updateTotals(){
+  const s = getSheet(), mins = totalMinutes(s);
+  $('totStudents').textContent = studentCount(s);
+  $('totDuration').textContent = fmtDur(mins);
+  $('totMinutes').textContent = `${num(mins).replace(/\.00$/,'')} minutes`;
+  updateSalary();
+}
+
+/* ---------- Salary & exchange rate ---------- */
+async function fetchRates(base, force){
+  const cached = state.rateCache[base];
+  if (!force && cached && Date.now() - cached.at < 3600e3) return cached;
+  try{
+    let rates, src;
+    try{
+      const r = await fetch(`https://open.er-api.com/v6/latest/${base}`);
+      const j = await r.json();
+      if (j.result !== 'success') throw new Error('bad');
+      rates = j.rates; src = 'open.er-api.com';
+    }catch(e){
+      const r = await fetch(`https://api.frankfurter.app/latest?from=${base}`);
+      if (!r.ok) throw new Error('bad');
+      const j = await r.json();
+      rates = Object.assign({[base]:1}, j.rates); src = 'frankfurter.app';
+    }
+    state.rateCache[base] = {rates, at:Date.now(), src};
+    saveState(true);
+    return state.rateCache[base];
+  }catch(e){
+    if (cached) return Object.assign({stale:true}, cached);
+    throw e;
+  }
+}
+
+async function updateSalary(force){
+  const c = cur(), s = getSheet();
+  const mins = totalMinutes(s), hours = mins / 60, rate = Number(s.rate) || 0;
+  const salary = hours * rate;
+  const cs = CURRENCIES[s.currency];
+  $('hoursOut').textContent = `${num(hours)} hrs`;
+  $('formulaOut').textContent = `${num(mins).replace(/\.00$/,'')} min ÷ 60 × ${cs.sym}${num(rate)}`;
+  $('salaryOut').textContent = money(salary, s.currency);
+
+  const to = c.convertTo || 'PHP';
+  const req = ++rateReq;
+  if (to === s.currency){
+    lastFx = {from:s.currency, to, rate:1, at:Date.now()};
+    $('fxLine').textContent = 'Same currency';
+    $('fxTime').textContent = '';
+    $('convertedOut').textContent = money(salary, to);
+    return;
+  }
+  $('fxLine').textContent = 'Getting latest rate…';
+  $('fxTime').textContent = '';
+  try{
+    const data = await fetchRates(s.currency, force);
+    if (req !== rateReq) return;
+    const r = data.rates[to];
+    if (!r) throw new Error('missing');
+    lastFx = {from:s.currency, to, rate:r, at:data.at};
+    $('fxLine').textContent = `1 ${cs.name} = ${CURRENCIES[to].sym}${r.toFixed(4)}`;
+    $('fxTime').textContent = 'Updated ' + new Date(data.at).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})
+      + (data.stale ? ' (offline – last known rate)' : '');
+    $('convertedOut').textContent = money(salary * r, to);
+  }catch(e){
+    if (req !== rateReq) return;
+    lastFx = null;
+    $('fxLine').textContent = "Couldn't get the online rate.";
+    $('fxTime').textContent = 'Check your internet, then press ↻';
+    $('convertedOut').textContent = '—';
+  }
+}
+
+/* ---------- Export & backup ---------- */
+function download(name, content, mime){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], {type:mime}));
+  a.download = name.replace(/[\\/:*?"<>|]+/g, '_');
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const csvCell = v => { v = String(v ?? ''); return /[",\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v; };
+
+function exportExcel(){
+  const c = cur(), s = getSheet(), mins = totalMinutes(s), hours = mins/60;
+  const salary = hours * (Number(s.rate)||0), cn = CURRENCIES[s.currency].name;
+  const period = `${MONTHS[state.view.month-1]} ${state.view.year}`;
+  const lines = [
+    ['Company', c.name], ['Teacher', c.teacher], ['Month', period], [],
+    ['#', 'Date', 'Student Name', 'Class Time', 'Duration (h:mm:ss)', 'Minutes'],
+    ...s.rows.map((r,i) => [i+1, r.date, r.student, fmtTime(r.time), fmtDur(r.minutes), +Number(r.minutes||0).toFixed(2)]),
+    [],
+    ['Total Students', studentCount(s)],
+    ['Total Duration', fmtDur(mins), '', '', '', +mins.toFixed(2)],
+    ['Total Hours', hours.toFixed(2)],
+    ['Rate per Hour', `${num(Number(s.rate)||0)} ${cn}`],
+    ['Salary', `${num(salary)} ${cn}`]
+  ];
+  if (lastFx && lastFx.from === s.currency && lastFx.to !== s.currency){
+    const tn = CURRENCIES[lastFx.to].name;
+    lines.push([`Converted to ${tn}`, `${num(salary*lastFx.rate)} ${tn}`],
+               ['Exchange Rate', `1 ${cn} = ${lastFx.rate.toFixed(4)} ${tn} (as of ${new Date(lastFx.at).toLocaleString()})`]);
+  }
+  const csv = '﻿' + lines.map(l => l.map(csvCell).join(',')).join('\r\n');
+  download(`${c.name}_${c.teacher}_${state.view.year}-${pad(state.view.month)}.csv`, csv, 'text/csv;charset=utf-8');
+}
+
+function saveBackup(){
+  const d = new Date();
+  download(`esl-tracker-backup-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.json`,
+    JSON.stringify(state, null, 2), 'application/json');
+}
+
+$('fileInput').onchange = e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      if (!Array.isArray(data.companies)) throw new Error('bad');
+      if (!confirm(`Open "${f.name}"?\nThis will REPLACE the data currently in the app with the data in this file.`)) return;
+      state = normalize(data);
+      saveState(); render();
+    }catch(err){ alert('That file is not a valid tracker backup.'); }
+  };
+  reader.readAsText(f);
+};
+
+/* ---------- Theme & backgrounds ---------- */
+function applyTheme(){
+  const night = state.theme === 'night';
+  document.body.classList.toggle('night', night);
+  $('themeBtn').textContent = night ? '☀️ Day mode' : '🌙 Night mode';
+}
+(function buildSpace(){
+  const sp = $('space');
+  for (let i = 0; i < 160; i++){
+    const st = document.createElement('div'), size = Math.random()*2 + .8;
+    st.className = 'star';
+    st.style.cssText = `top:${Math.random()*100}%;left:${Math.random()*100}%;width:${size}px;height:${size}px;` +
+      `animation-duration:${2 + Math.random()*4}s;animation-delay:${-Math.random()*5}s`;
+    sp.appendChild(st);
+  }
+  const shots = [[5,10,28,7,0],[15,45,33,9,2.5],[2,70,25,11,5],[30,20,38,8,6.5],[10,85,30,10,8],[40,55,35,12,3.8]];
+  shots.forEach(([top,left,deg,dur,delay]) => {
+    const w = document.createElement('div');
+    w.className = 'shoot-wrap';
+    w.style.cssText = `top:${top}%;left:${left}%;transform:rotate(${deg}deg)`;
+    w.innerHTML = `<div class="shooting-star" style="animation-duration:${dur}s;animation-delay:${delay}s"></div>`;
+    sp.appendChild(w);
+  });
+})();
+
+/* ---------- Events ---------- */
+function newCompany(){
+  const name = prompt('Company name:');
+  if (!name || !name.trim()) return;
+  const last = cur();
+  const c = {id:uid(), name:name.trim(), teacher:last ? last.teacher : '', defaultRate:0,
+             defaultCurrency:'CNY', convertTo:'PHP', sheets:{}};
+  state.companies.push(c); state.currentId = c.id;
+  saveState(); render();
+  $('teacherName').focus();
+}
+$('newCompanyBtn').onclick = newCompany;
+$('welcomeBtn').onclick = newCompany;
+$('delCompanyBtn').onclick = () => {
+  const c = cur(); if (!c) return;
+  if (!confirm(`Delete "${c.name}" and ALL its monthly sheets?\nThis cannot be undone (unless you have a backup file).`)) return;
+  state.companies = state.companies.filter(x => x !== c);
+  state.currentId = state.companies[0] ? state.companies[0].id : null;
+  saveState(); render();
+};
+$('companySel').onchange = e => { state.currentId = e.target.value; saveState(true); render(); };
+$('companyName').oninput = e => {
+  cur().name = e.target.value; saveState();
+  const o = $('companySel').selectedOptions[0]; if (o) o.text = e.target.value || '(no name)';
+};
+$('teacherName').oninput = e => { cur().teacher = e.target.value; saveState(); };
+$('yearSel').onchange = e => { state.view.year = +e.target.value; saveState(true); render(); };
+$('monthSel').onchange = e => { state.view.month = +e.target.value; saveState(true); render(); };
+function shiftMonth(d){
+  let {year, month} = state.view;
+  month += d;
+  if (month < 1){ month = 12; year--; }
+  if (month > 12){ month = 1; year++; }
+  if (year < FIRST_YEAR) return;
+  state.view = {year, month}; saveState(true); render();
+}
+$('prevMonth').onclick = () => shiftMonth(-1);
+$('nextMonth').onclick = () => shiftMonth(1);
+$('addRowBtn').onclick = addRow;
+
+Object.entries(CURRENCIES).forEach(([code, c]) => {
+  $('currencySel').add(new Option(`${c.name} (${c.sym})`, code));
+  $('convertSel').add(new Option(`${c.name} (${c.sym})`, code));
+});
+$('rateInput').oninput = e => {
+  const v = parseFloat(e.target.value) || 0;
+  getSheet().rate = v; cur().defaultRate = v; saveState(); updateSalary();
+};
+$('currencySel').onchange = e => {
+  getSheet().currency = e.target.value; cur().defaultCurrency = e.target.value; saveState(); updateSalary();
+};
+$('convertSel').onchange = e => { cur().convertTo = e.target.value; saveState(); updateSalary(); };
+$('refreshFx').onclick = () => updateSalary(true);
+
+$('saveBtn').onclick = () => saveState();
+$('exportBtn').onclick = exportExcel;
+$('backupBtn').onclick = saveBackup;
+$('openBtn').onclick = () => $('fileInput').click();
+$('themeBtn').onclick = () => { state.theme = state.theme === 'night' ? 'day' : 'night'; saveState(true); applyTheme(); };
+
+render();
+</script>
+</body>
+</html>
